@@ -17,6 +17,12 @@ public sealed class RuleEditor : Window
     readonly Guid _id;
     readonly TextBox _name = new(), _start = new() { Width = 70 }, _end = new() { Width = 70 };
     readonly List<(DayOfWeek Day, CheckBox Box)> _days = new();
+    readonly TextBlock _clockLine = new() { FontWeight = FontWeights.Bold };
+    readonly RadioButton _modeDays = new() { Content = "בימים קבועים בשבוע", IsChecked = true, Margin = new Thickness(0, 0, 16, 0) };
+    readonly RadioButton _modeDates = new() { Content = "בתאריכים מסוימים (חד פעמי)" };
+    readonly DatePicker _from = new() { Width = 130 };
+    readonly DatePicker _to = new() { Width = 130 };
+    StackPanel _datesPanel = null!;
     readonly ComboBox _strict = new();
     readonly CheckBox _local = new() { Content = "להשאיר רשת מקומית ומדפסת פתוחות (בחסימת אינטרנט)", IsChecked = true };
     readonly CheckBox _all = new() { Content = "כיבוי כל כרטיסי הרשת (גם רשת מקומית)" };
@@ -50,7 +56,24 @@ public sealed class RuleEditor : Window
         void Add(UIElement e, double top = 6) { if (e is FrameworkElement f) f.Margin = new Thickness(0, top, 0, 0); root.Children.Add(e); }
         TextBlock Label(string t) => new() { Text = t, FontWeight = FontWeights.SemiBold };
 
-        Add(Label("שם החסימה")); Add(_name, 2);
+        _clockLine.Text = ClockText.Now(cfg.Clock12);
+        var ct = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        ct.Tick += (_, _) => _clockLine.Text = ClockText.Now(cfg.Clock12);
+        ct.Start(); Closed += (_, _) => ct.Stop();
+        Add(_clockLine, 0);
+        Add(Label("שם החסימה"), 10); Add(_name, 2);
+        Add(Label("מתי"), 10);
+        var modes = new StackPanel { Orientation = Orientation.Horizontal };
+        modes.Children.Add(_modeDays); modes.Children.Add(_modeDates);
+        Add(modes, 2);
+        var dates = new StackPanel { Orientation = Orientation.Horizontal };
+        dates.Children.Add(new TextBlock { Text = "מתאריך ", VerticalAlignment = VerticalAlignment.Center });
+        dates.Children.Add(_from);
+        dates.Children.Add(new TextBlock { Text = "  עד תאריך ", VerticalAlignment = VerticalAlignment.Center });
+        dates.Children.Add(_to);
+        dates.Children.Add(new TextBlock { Text = "  (בלי \"עד\": יום אחד)", VerticalAlignment = VerticalAlignment.Center, Foreground = System.Windows.Media.Brushes.Gray });
+        _datesPanel = dates;
+        Add(dates, 4);
         Add(Label("ימים"), 10);
         var days = new WrapPanel();
         foreach (var (d, n) in DayNames)
@@ -59,6 +82,9 @@ public sealed class RuleEditor : Window
             _days.Add((d, cb)); days.Children.Add(cb);
         }
         Add(days, 2);
+        void Mode() { bool d = _modeDates.IsChecked == true; _datesPanel.IsEnabled = d; days.IsEnabled = !d; }
+        _modeDays.Checked += (_, _) => Mode(); _modeDates.Checked += (_, _) => Mode();
+        Loaded += (_, _) => Mode();
         Add(Label("שעות (למשל 10:00 עד 12:00). אם ההתחלה והסוף זהות: כל היום"), 10);
         var times = new StackPanel { Orientation = Orientation.Horizontal };
         times.Children.Add(new TextBlock { Text = "מ-", VerticalAlignment = VerticalAlignment.Center });
@@ -129,6 +155,7 @@ public sealed class RuleEditor : Window
         }
         _name.Text = r.Name; _start.Text = T(r.StartMinute); _end.Text = T(r.EndMinute);
         foreach (var (d, b) in _days) b.IsChecked = r.Days.Contains(d);
+        if (r.FromDate != null) { _modeDates.IsChecked = true; _from.SelectedDate = r.FromDate; _to.SelectedDate = r.ToDate; }
         _strict.SelectedIndex = (int)r.Strictness;
         _local.IsChecked = r.AllowLocalNetwork;
         foreach (var t in r.Targets)
@@ -213,12 +240,18 @@ public sealed class RuleEditor : Window
         if (!ParseTime(_start.Text, out var s) || !ParseTime(_end.Text, out var e))
         { Dialogs.Error(this, "השעות צריכות להיכתב כך: 10:00"); return; }
         var days = _days.Where(d => d.Box.IsChecked == true).Select(d => d.Day).ToList();
-        if (days.Count == 0) { Dialogs.Error(this, "צריך לבחור לפחות יום אחד."); return; }
+        bool byDate = _modeDates.IsChecked == true;
+        if (byDate)
+        {
+            if (_from.SelectedDate == null) { Dialogs.Error(this, "צריך לבחור תאריך התחלה."); return; }
+            if (_to.SelectedDate != null && _to.SelectedDate < _from.SelectedDate) { Dialogs.Error(this, "תאריך הסיום לפני תאריך ההתחלה."); return; }
+        }
+        else if (days.Count == 0) { Dialogs.Error(this, "צריך לבחור לפחות יום אחד."); return; }
 
         var r = new BlockRule
         {
             Id = _id, Name = string.IsNullOrWhiteSpace(_name.Text) ? "חסימה" : _name.Text.Trim(),
-            Days = days, StartMinute = s, EndMinute = e, Strictness = (Strictness)_strict.SelectedIndex,
+            Days = byDate ? new() : days, FromDate = byDate ? _from.SelectedDate!.Value.Date : null, ToDate = byDate ? _to.SelectedDate?.Date : null, StartMinute = s, EndMinute = e, Strictness = (Strictness)_strict.SelectedIndex,
             AllowLocalNetwork = _local.IsChecked == true
         };
         void T1(CheckBox c, TargetKind k) { if (c.IsChecked == true) r.Targets.Add(new Target { Kind = k }); }

@@ -28,6 +28,9 @@ public sealed class BlockRule
     public string Name { get; set; } = "";
     public bool Enabled { get; set; } = true;
     public List<DayOfWeek> Days { get; set; } = new();
+    /// <summary>חסימה בתאריכים מסוימים במקום ימים קבועים: מתאריך (כולל) עד תאריך (כולל). בלי "עד": יום אחד בלבד. כשמוגדר, הימים בשבוע לא נבדקים.</summary>
+    public DateTime? FromDate { get; set; }
+    public DateTime? ToDate { get; set; }
     /// <summary>דקות מחצות. אם התחלה == סוף: כל היום.</summary>
     public int StartMinute { get; set; }
     public int EndMinute { get; set; }

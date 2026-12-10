@@ -60,4 +60,30 @@ public class ScheduleTests
         var r = Rule(10 * 60, 12 * 60, DayOfWeek.Monday);
         Assert.Equal(TimeSpan.FromMinutes(30), Schedule.Remaining(r, At(23, 11, 30)));
     }
+
+    [Fact]
+    public void DateRange_ActiveOnlyInsideRange_IgnoringWeekdays()
+    {
+        var r = new BlockRule { FromDate = new DateTime(2026, 12, 20), ToDate = new DateTime(2026, 12, 22), StartMinute = 600, EndMinute = 720 };
+        Assert.True(Schedule.IsActive(r, new DateTime(2026, 12, 21, 11, 0, 0)));
+        Assert.False(Schedule.IsActive(r, new DateTime(2026, 12, 23, 11, 0, 0)));
+        Assert.False(Schedule.IsActive(r, new DateTime(2026, 12, 19, 11, 0, 0)));
+        Assert.False(Schedule.IsActive(r, new DateTime(2026, 12, 21, 13, 0, 0)));
+    }
+
+    [Fact]
+    public void SingleDate_WithoutEnd_IsOneDayOnly()
+    {
+        var r = new BlockRule { FromDate = new DateTime(2026, 12, 20), StartMinute = 0, EndMinute = 0 };
+        Assert.True(Schedule.IsActive(r, new DateTime(2026, 12, 20, 15, 0, 0)));
+        Assert.False(Schedule.IsActive(r, new DateTime(2026, 12, 21, 15, 0, 0)));
+    }
+
+    [Fact]
+    public void DateRange_CrossMidnight_BelongsToStartDate()
+    {
+        var r = new BlockRule { FromDate = new DateTime(2026, 12, 20), StartMinute = 22 * 60, EndMinute = 6 * 60 };
+        Assert.True(Schedule.IsActive(r, new DateTime(2026, 12, 21, 3, 0, 0)));
+        Assert.False(Schedule.IsActive(r, new DateTime(2026, 12, 20, 3, 0, 0)));
+    }
 }

@@ -109,13 +109,7 @@ public sealed class MainWindow : Window
 
     readonly TextBlock _clock = new() { FontSize = 18, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 6) };
 
-    void TickClock()
-    {
-        var n = DateTime.Now;
-        var he = new System.Globalization.CultureInfo("he-IL");
-        _clock.Text = "עכשיו במחשב: " + n.ToString("dddd, dd/MM/yyyy", he) + "  " +
-            (_cfg.Clock12 ? n.ToString("hh:mm:ss tt", System.Globalization.CultureInfo.InvariantCulture) : n.ToString("HH:mm:ss"));
-    }
+    void TickClock() => _clock.Text = ClockText.Now(_cfg.Clock12);
 
     void Save() => _store.Save(_cfg);
 
@@ -152,7 +146,9 @@ public sealed class MainWindow : Window
 
     static string Describe(BlockRule r, DateTime now)
     {
-        var days = string.Join("", r.Days.OrderBy(d => (int)d).Select(d => DayShort[(int)d]));
+        var days = r.FromDate != null
+            ? "בתאריך " + r.FromDate.Value.ToString("dd/MM/yy") + (r.ToDate != null && r.ToDate.Value.Date != r.FromDate.Value.Date ? " עד " + r.ToDate.Value.ToString("dd/MM/yy") : "")
+            : "ימים " + string.Join("", r.Days.OrderBy(d => (int)d).Select(d => DayShort[(int)d]));
         var time = r.StartMinute == r.EndMinute ? "כל היום" : $"{r.StartMinute / 60:00}:{r.StartMinute % 60:00}-{r.EndMinute / 60:00}:{r.EndMinute % 60:00}";
         var strict = r.Strictness switch { Strictness.Soft => "קלה", Strictness.Code => "בינונית", _ => "קשה" };
         var what = string.Join(", ", r.Targets.Select(t => t.Kind switch
@@ -162,7 +158,7 @@ public sealed class MainWindow : Window
             TargetKind.MediaPlayers => "נגנים", TargetKind.FileTypes => "קבצי מדיה", _ => "הכול חוץ מ..."
         }));
         var active = Schedule.IsActive(r, now) ? "  ◄ פעילה עכשיו" : "";
-        return $"{(r.Enabled ? "✔" : "✖")}  {r.Name}  |  ימים {days}  {time}  |  חומרה: {strict}  |  {what}{active}";
+        return $"{(r.Enabled ? "✔" : "✖")}  {r.Name}  |  {days}  {time}  |  חומרה: {strict}  |  {what}{active}";
     }
 
     BlockRule? Selected()
