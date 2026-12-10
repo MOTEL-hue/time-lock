@@ -38,12 +38,13 @@ public sealed class Updater
     public bool Poll(bool idle)
     {
         if (_stagedDir != null) return idle && Apply();
-        var flag = Path.Combine(Paths.Dir, "check-update.flag");
+        var flag = Paths.UpdateFlagFile;
         if (File.Exists(flag))
         {
             try { File.Delete(flag); } catch (Exception) { }
             _next = DateTime.UtcNow;
             _log.Write("התבקשה בדיקת עדכון מהתוכנה");
+            if (_stagedDir != null) UpdateStatus.Write("waiting", 100, $"גרסה {_stagedVersion} הורדה ונבדקה. תותקן כשלא תהיה חסימה פעילה.");
         }
         if (DateTime.UtcNow >= _next && Interlocked.CompareExchange(ref _busy, 1, 0) == 0)
         {
@@ -54,6 +55,7 @@ public sealed class Updater
                 catch (Exception e)
                 {
                     _log.Write("בדיקת עדכון נכשלה: " + e.Message);
+                    UpdateStatus.Write("failed", 0, "הבדיקה נכשלה: " + e.Message + ". ננסה שוב בעוד שעה.");
                     _next = DateTime.UtcNow.AddHours(1);
                 }
                 finally { Volatile.Write(ref _busy, 0); }
@@ -64,16 +66,19 @@ public sealed class Updater
 
     async Task CheckAsync()
     {
+        UpdateStatus.Write("checking", 0, "בודק באתר אם יש גרסה חדשה...");
         var manifest = await Http.GetByteArrayAsync(UpdateService.ManifestUrl);
         var m = UpdateService.Parse(manifest);
-        if (m == null) { _log.Write("עדכון נדחה: פרטי הגרסה לא תקינים"); return; }
-        if (!UpdateService.IsNewer(m.Version, AppInfo.Version)) { _log.Write($"בדיקת עדכון: הגרסה {AppInfo.Version} עדכנית (באתר: {m.Version})"); return; }
+        if (m == null) { _log.Write("עדכון נדחה: פרטי הגרסה לא תקינים"); UpdateStatus.Write("failed", 0, "פרטי הגרסה באתר לא תקינים."); return; }
+        if (!UpdateService.IsNewer(m.Version, AppInfo.Version)) { _log.Write($"בדיקת עדכון: הגרסה {AppInfo.Version} עדכנית (באתר: {m.Version})"); UpdateStatus.Write("uptodate", 100, $"הגרסה שלך ({AppInfo.Version}) עדכנית. אין גרסה חדשה."); return; }
         _log.Write($"נמצאה גרסה חדשה {m.Version}, מורידים");
+        UpdateStatus.Write("downloading", 0, $"נמצאה גרסה חדשה {m.Version}. מורידים...");
 
         var dir = Path.Combine(Paths.Dir, "update");
         if (Directory.Exists(dir)) Directory.Delete(dir, true);
         Directory.CreateDirectory(dir);
         var zip = Path.Combine(dir, "pkg.zip");
+        long lastStatus = 0;
         using (var resp = await Http.GetAsync(m.Url, HttpCompletionOption.ResponseHeadersRead))
         {
             resp.EnsureSuccessStatusCode();
@@ -86,19 +91,27 @@ public sealed class Updater
                 total += n;
                 if (total > MaxPackage) throw new InvalidOperationException("החבילה גדולה מדי");
                 await dst.WriteAsync(buf.AsMemory(0, n));
+                var len = resp.Content.Headers.ContentLength ?? 0;
+                if (len > 0 && Environment.TickCount64 - lastStatus > 500)
+                {
+                    lastStatus = Environment.TickCount64;
+                    var pct = (int)(total * 100 / len);
+                    UpdateStatus.Write("downloading", pct, $"מורידים את גרסה {m.Version}: {pct}%");
+                }
             }
         }
-        if (!UpdateService.Sha256Matches(zip, m.Sha256)) { _log.Write("עדכון נדחה: hash לא תואם"); return; }
+        if (!UpdateService.Sha256Matches(zip, m.Sha256)) { _log.Write("עדכון נדחה: hash לא תואם"); UpdateStatus.Write("failed", 0, "הקובץ שהורד לא תקין (בדיקת חתימה נכשלה). לא עודכן."); return; }
 
         var stage = Path.Combine(dir, "stage");
         ZipFile.ExtractToDirectory(zip, stage);
         var newService = Path.Combine(stage, "TimeLock.Service.exe");
-        if (!File.Exists(newService)) { _log.Write("עדכון נדחה: חסר קובץ שירות"); return; }
+        if (!File.Exists(newService)) { _log.Write("עדכון נדחה: חסר קובץ שירות"); UpdateStatus.Write("failed", 0, "בחבילה חסר קובץ. לא עודכן."); return; }
         // הגרסה החדשה חייבת לעלות ולדווח על הגרסה הנכונה, לפני שמחליפים משהו
-        if (Run.Exe(newService, "--selftest", m.Version) != 0) { _log.Write("עדכון נדחה: בדיקה עצמית נכשלה"); return; }
+        if (Run.Exe(newService, "--selftest", m.Version) != 0) { _log.Write("עדכון נדחה: בדיקה עצמית נכשלה"); UpdateStatus.Write("failed", 0, "בדיקת הגרסה החדשה נכשלה. נשארים עם הגרסה הנוכחית."); return; }
 
         _stagedDir = stage; _stagedVersion = m.Version;
         _log.Write($"גרסה {m.Version} הורדה ונבדקה, תוחלף כשלא תהיה חסימה פעילה");
+        UpdateStatus.Write("waiting", 100, $"גרסה {m.Version} הורדה ונבדקה. תותקן כשלא תהיה חסימה פעילה.");
     }
 
     bool Apply()
@@ -132,6 +145,7 @@ public sealed class Updater
             return false;
         }
         _log.Write($"הגרסה הוחלפה ל-{_stagedVersion}, השירות עולה מחדש");
+        UpdateStatus.Write("applying", 100, $"גרסה {_stagedVersion} הותקנה. סגרי את התוכנה ופתחי אותה שוב.");
         // גיבוי למקרה שהגדרות ההפעלה מחדש של Windows לא קיימות
         try
         {

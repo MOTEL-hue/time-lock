@@ -64,6 +64,7 @@ public sealed class MainWindow : Window
         var root = new DockPanel { Margin = new Thickness(14) };
         var top = new StackPanel();
         top.Children.Add(_clock);
+        top.Children.Add(_upd);
         top.Children.Add(_status);
         top.Children.Add(_lic);
         DockPanel.SetDock(top, Dock.Top);
@@ -87,11 +88,7 @@ public sealed class MainWindow : Window
         buttons.Children.Add(B("מחיקה", DeleteRule));
         buttons.Children.Add(B("שינוי סיסמה", ChangePassword));
         buttons.Children.Add(B("שעון 12 / 24", () => { _cfg.Clock12 = !_cfg.Clock12; Save(); TickClock(); }));
-        buttons.Children.Add(B("בדוק עדכון עכשיו", () =>
-        {
-            File.WriteAllText(Path.Combine(Paths.Dir, "check-update.flag"), "1");
-            Dialogs.Info(this, "נשלחה בקשה לשירות לבדוק עדכון עכשיו.\nאם יש גרסה חדשה היא תותקן תוך דקה-שתיים, בתנאי שאין חסימה פעילה. התוכנה תיסגר ותהיה צריך לפתוח אותה שוב.\nהתוצאה נרשמת ב\"יומן אירועים\".");
-        }));
+        buttons.Children.Add(B("בדוק עדכון עכשיו", () => new UpdateDialog(this).ShowDialog()));
         buttons.Children.Add(B("יומן אירועים", () => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("notepad.exe", Paths.LogFile) { UseShellExecute = true })));
         buttons.Children.Add(B("רישיון", LicenseDialog));
         _install = B("התקנת השירות (נדרש כדי שהחסימות יפעלו)", InstallService);
@@ -109,7 +106,15 @@ public sealed class MainWindow : Window
 
     readonly TextBlock _clock = new() { FontSize = 18, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 6) };
 
-    void TickClock() => _clock.Text = ClockText.Now(_cfg.Clock12);
+    readonly TextBlock _upd = new() { Foreground = System.Windows.Media.Brushes.Gray };
+
+    void TickClock()
+    {
+        _clock.Text = ClockText.Now(_cfg.Clock12);
+        var st = UpdateStatus.Read();
+        _upd.Text = st == null ? "עדכון: עוד לא נבדק מאז שהשירות עלה (הבדיקה האוטומטית כל 6 שעות)"
+            : "עדכון: " + st.Message + "  (" + st.AtUtc.ToLocalTime().ToString("HH:mm") + ")";
+    }
 
     void Save() => _store.Save(_cfg);
 

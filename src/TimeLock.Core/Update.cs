@@ -48,3 +48,35 @@ public static class UpdateService
         return actual.Equals(hex, StringComparison.OrdinalIgnoreCase);
     }
 }
+
+
+/// <summary>מצב העדכון האחרון. השירות כותב, התוכנה קוראת ומציגה.</summary>
+public sealed class UpdateStatus
+{
+    /// <summary>checking | uptodate | downloading | waiting | applying | failed</summary>
+    public string State { get; set; } = "";
+    public int Percent { get; set; }
+    public string Message { get; set; } = "";
+    public DateTime AtUtc { get; set; }
+
+    public static void Write(string state, int percent, string message)
+    {
+        try
+        {
+            var st = new UpdateStatus { State = state, Percent = percent, Message = message, AtUtc = DateTime.UtcNow };
+            System.IO.File.WriteAllText(Paths.UpdateStatusFile, System.Text.Json.JsonSerializer.Serialize(st));
+        }
+        catch (Exception) { /* חיווי בלבד, אסור שיפיל את העדכון */ }
+    }
+
+    public static UpdateStatus? Read()
+    {
+        try
+        {
+            return System.IO.File.Exists(Paths.UpdateStatusFile)
+                ? System.Text.Json.JsonSerializer.Deserialize<UpdateStatus>(System.IO.File.ReadAllText(Paths.UpdateStatusFile))
+                : null;
+        }
+        catch (Exception) { return null; }
+    }
+}

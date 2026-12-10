@@ -10,6 +10,8 @@ public static class Paths
     public static string ConfigFile => Path.Combine(Dir, "config.json");
     public static string StateFile => Path.Combine(Dir, "state.json");
     public static string LogFile => Path.Combine(Dir, "log.txt");
+    public static string UpdateStatusFile => Path.Combine(Dir, "update-status.json");
+    public static string UpdateFlagFile => Path.Combine(Dir, "check-update.flag");
 }
 
 public sealed class ConfigStore
