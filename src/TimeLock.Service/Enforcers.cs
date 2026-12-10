@@ -162,9 +162,13 @@ public sealed class ProcessEnforcer
                 bool kill = d.Processes.Contains(name);
                 if (!kill && d.AllowedOnly != null && p.MainWindowHandle != IntPtr.Zero &&
                     !d.AllowedOnly.Contains(name)) kill = true;
-                if (kill) { p.Kill(true); _log.Write($"נסגרה תוכנה: {name}"); }
+                if (kill)
+                {
+                    try { p.Kill(true); _log.Write($"נסגרה תוכנה: {name}"); }
+                    catch (Exception e) when (e is System.ComponentModel.Win32Exception) { _log.Write($"לא הצלחתי לסגור את {name}: {e.Message}"); }
+                }
             }
-            catch (Exception) { /* התהליך נסגר מעצמו או שאין הרשאה */ }
+            catch (Exception) { /* התהליך נסגר מעצמו או שאין הרשאה לקרוא אותו */ }
             finally { p.Dispose(); }
         }
 

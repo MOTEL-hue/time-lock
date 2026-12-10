@@ -64,6 +64,15 @@ public sealed class Worker : BackgroundService
         }
         else _locked.Clear();
 
+        var activeKey = string.Join(",", effective.Keys.OrderBy(k => k));
+        if (activeKey != _lastActive)
+        {
+            _lastActive = activeKey;
+            _log.Write(effective.Count == 0
+                ? $"אין חסימה פעילה (נטענו {cfg.Rules.Count} חסימות, כבויות: {cfg.Rules.Count(r => !r.Enabled)})"
+                : "חסימה פעילה: " + string.Join(" | ", effective.Values.Select(r =>
+                    r.Name + " [" + string.Join("; ", r.Targets.Select(t => t.Kind + ":" + string.Join(",", t.Values))) + "]")));
+        }
         var d = Engine.Compute(effective.Values);
         Safe("רשת", () => _net.Apply(d));
         Safe("אתרים", () => _hosts.Apply(d.Sites));
@@ -76,6 +85,8 @@ public sealed class Worker : BackgroundService
             Environment.Exit(1); // קוד שגיאה גורם ל-Windows להפעיל את השירות מחדש, כבר בגרסה החדשה
         });
     }
+
+    string _lastActive = "?";
 
     void Safe(string what, Action a)
     {
