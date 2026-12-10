@@ -1,3 +1,4 @@
+using System.IO;
 using System.Security.Cryptography;
 using System.ServiceProcess;
 using System.Windows;
