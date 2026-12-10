@@ -89,4 +89,20 @@ public class KnownAppsTests
         var existing = new List<KnownApp> { new() { Exe = "old", Name = "ישנה" } };
         Assert.Single(KnownApps.Merge(existing, Array.Empty<KnownApp>()));
     }
+
+    [Fact]
+    public void MergeTranslatesKnownEnglishNamesButNotHebrewOnes()
+    {
+        var existing = new List<KnownApp> { new() { Exe = "calc", Name = "שלי" } };
+        var scanned = new List<KnownApp>
+        {
+            new() { Exe = "calc", Name = "Calculator" },
+            new() { Exe = "msedge", Name = "Microsoft Edge" },
+            new() { Exe = "unknownapp", Name = "Whatever" }
+        };
+        var merged = KnownApps.Merge(existing, scanned);
+        Assert.Equal("שלי", merged.Single(a => a.Exe == "calc").Name);
+        Assert.Equal("אדג'", merged.Single(a => a.Exe == "msedge").Name);
+        Assert.Equal("Whatever", merged.Single(a => a.Exe == "unknownapp").Name);
+    }
 }

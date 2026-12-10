@@ -16,6 +16,9 @@ public static class KnownApps
             if (!map.TryGetValue(s.Exe, out var cur)) map[s.Exe] = s;
             else if (string.IsNullOrEmpty(cur.Path)) cur.Path = s.Path;
         }
+        // שם באנגלית מוחלף בעברי כשיש לו תרגום. שם שכבר בעברית (כולל שם שערכת בעצמך) לא נוגעים בו.
+        foreach (var a in map.Values)
+            if (!HebrewNames.HasHebrew(a.Name) && HebrewNames.For(a.Exe) is { } he) a.Name = he;
         return map.Values.OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 }
