@@ -16,6 +16,7 @@ public sealed class RuleEditor : Window
 
     readonly Guid _id;
     readonly TextBox _name = new(), _start = new() { Width = 70 }, _end = new() { Width = 70 };
+    readonly ComboBox _startAp = new() { Width = 60, ItemsSource = new[] { "AM", "PM" } }, _endAp = new() { Width = 60, ItemsSource = new[] { "AM", "PM" } };
     readonly List<(DayOfWeek Day, CheckBox Box)> _days = new();
     readonly TextBlock _clockLine = new() { FontWeight = FontWeights.Bold };
     readonly RadioButton _modeDays = new() { Content = "בימים קבועים בשבוע", IsChecked = true, Margin = new Thickness(0, 0, 16, 0) };
@@ -62,7 +63,12 @@ public sealed class RuleEditor : Window
         ct.Start(); Closed += (_, _) => ct.Stop();
         var clockRow = new StackPanel { Orientation = Orientation.Horizontal };
         var toggle = new Button { Content = "שעון 12 / 24", Padding = new Thickness(10, 2, 10, 2), Margin = new Thickness(12, 0, 0, 0) };
-        toggle.Click += (_, _) => { cfg.Clock12 = !cfg.Clock12; save(); _clockLine.Text = ClockText.Now(cfg.Clock12); };
+        toggle.Click += (_, _) =>
+        {
+            bool ok = ReadTime(_start, _startAp, out var s0) & ReadTime(_end, _endAp, out var e0);
+            cfg.Clock12 = !cfg.Clock12; save(); _clockLine.Text = ClockText.Now(cfg.Clock12);
+            if (ok) ShowTimes(s0, e0); else SyncAp();
+        };
         clockRow.Children.Add(_clockLine); clockRow.Children.Add(toggle);
         Add(clockRow, 0);
         Add(Label("שם החסימה"), 10); Add(_name, 2);
@@ -92,9 +98,9 @@ public sealed class RuleEditor : Window
         Add(Label("שעות (למשל 10:00 עד 12:00). אם ההתחלה והסוף זהות: כל היום"), 10);
         var times = new StackPanel { Orientation = Orientation.Horizontal };
         times.Children.Add(new TextBlock { Text = "מ-", VerticalAlignment = VerticalAlignment.Center });
-        times.Children.Add(_start);
+        times.Children.Add(_start); times.Children.Add(_startAp);
         times.Children.Add(new TextBlock { Text = "  עד  ", VerticalAlignment = VerticalAlignment.Center });
-        times.Children.Add(_end);
+        times.Children.Add(_end); times.Children.Add(_endAp);
         Add(times, 2);
         Add(Label("חומרה"), 10);
         _strict.Items.Add("קלה: אפשר לבטל עם הסיסמה");
@@ -134,6 +140,28 @@ public sealed class RuleEditor : Window
         Load(existing);
     }
 
+    void SyncAp() { _startAp.Visibility = _endAp.Visibility = _cfg.Clock12 ? Visibility.Visible : Visibility.Collapsed; }
+
+    string Fmt(int minute) => _cfg.Clock12 ? $"{(minute / 60 % 12 == 0 ? 12 : minute / 60 % 12)}:{minute % 60:00}" : T(minute);
+
+    void ShowTimes(int s, int e)
+    {
+        _start.Text = Fmt(s); _end.Text = Fmt(e);
+        _startAp.SelectedIndex = s / 60 >= 12 ? 1 : 0; _endAp.SelectedIndex = e / 60 >= 12 ? 1 : 0;
+        SyncAp();
+    }
+
+    bool ReadTime(TextBox t, ComboBox ap, out int minute)
+    {
+        if (!_cfg.Clock12) return ParseTime(t.Text, out minute);
+        minute = 0;
+        var p = t.Text.Trim().Split(':');
+        if (p.Length != 2 || !int.TryParse(p[0], out var h) || !int.TryParse(p[1], out var m)) return false;
+        if (h is < 1 or > 12 || m is < 0 or > 59) return false;
+        minute = (h % 12 + (ap.SelectedIndex == 1 ? 12 : 0)) * 60 + m;
+        return true;
+    }
+
     static string T(int minute) => $"{minute / 60:00}:{minute % 60:00}";
 
     static bool ParseTime(string s, out int minute)
@@ -153,11 +181,11 @@ public sealed class RuleEditor : Window
     {
         if (r == null)
         {
-            _name.Text = "שעות עבודה"; _start.Text = "10:00"; _end.Text = "12:00";
+            _name.Text = "שעות עבודה"; ShowTimes(10 * 60, 12 * 60);
             foreach (var (d, b) in _days) b.IsChecked = d != DayOfWeek.Friday && d != DayOfWeek.Saturday;
             return;
         }
-        _name.Text = r.Name; _start.Text = T(r.StartMinute); _end.Text = T(r.EndMinute);
+        _name.Text = r.Name; ShowTimes(r.StartMinute, r.EndMinute);
         foreach (var (d, b) in _days) b.IsChecked = r.Days.Contains(d);
         if (r.FromDate != null) { _modeDates.IsChecked = true; _from.SelectedDate = r.FromDate; _to.SelectedDate = r.ToDate; }
         _strict.SelectedIndex = (int)r.Strictness;
@@ -241,8 +269,8 @@ public sealed class RuleEditor : Window
 
     void Save()
     {
-        if (!ParseTime(_start.Text, out var s) || !ParseTime(_end.Text, out var e))
-        { Dialogs.Error(this, "השעות צריכות להיכתב כך: 10:00"); return; }
+        if (!ReadTime(_start, _startAp, out var s) | !ReadTime(_end, _endAp, out var e))
+        { Dialogs.Error(this, _cfg.Clock12 ? "השעות צריכות להיכתב כך: 3:54 ולבחור AM או PM." : "השעות צריכות להיכתב כך: 10:00"); return; }
         var days = _days.Where(d => d.Box.IsChecked == true).Select(d => d.Day).ToList();
         bool byDate = _modeDates.IsChecked == true;
         if (byDate)
