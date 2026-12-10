@@ -38,6 +38,13 @@ public sealed class Updater
     public bool Poll(bool idle)
     {
         if (_stagedDir != null) return idle && Apply();
+        var flag = Path.Combine(Paths.Dir, "check-update.flag");
+        if (File.Exists(flag))
+        {
+            try { File.Delete(flag); } catch (Exception) { }
+            _next = DateTime.UtcNow;
+            _log.Write("התבקשה בדיקת עדכון מהתוכנה");
+        }
         if (DateTime.UtcNow >= _next && Interlocked.CompareExchange(ref _busy, 1, 0) == 0)
         {
             _next = DateTime.UtcNow.AddHours(6);
@@ -60,7 +67,8 @@ public sealed class Updater
         var manifest = await Http.GetByteArrayAsync(UpdateService.ManifestUrl);
         var m = UpdateService.Parse(manifest);
         if (m == null) { _log.Write("עדכון נדחה: פרטי הגרסה לא תקינים"); return; }
-        if (!UpdateService.IsNewer(m.Version, AppInfo.Version)) return;
+        if (!UpdateService.IsNewer(m.Version, AppInfo.Version)) { _log.Write($"בדיקת עדכון: הגרסה {AppInfo.Version} עדכנית (באתר: {m.Version})"); return; }
+        _log.Write($"נמצאה גרסה חדשה {m.Version}, מורידים");
 
         var dir = Path.Combine(Paths.Dir, "update");
         if (Directory.Exists(dir)) Directory.Delete(dir, true);

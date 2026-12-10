@@ -87,6 +87,11 @@ public sealed class MainWindow : Window
         buttons.Children.Add(B("מחיקה", DeleteRule));
         buttons.Children.Add(B("שינוי סיסמה", ChangePassword));
         buttons.Children.Add(B("שעון 12 / 24", () => { _cfg.Clock12 = !_cfg.Clock12; Save(); TickClock(); }));
+        buttons.Children.Add(B("בדוק עדכון עכשיו", () =>
+        {
+            File.WriteAllText(Path.Combine(Paths.Dir, "check-update.flag"), "1");
+            Dialogs.Info(this, "נשלחה בקשה לשירות לבדוק עדכון עכשיו.\nאם יש גרסה חדשה היא תותקן תוך דקה-שתיים, בתנאי שאין חסימה פעילה. התוכנה תיסגר ותהיה צריך לפתוח אותה שוב.\nהתוצאה נרשמת ב\"יומן אירועים\".");
+        }));
         buttons.Children.Add(B("יומן אירועים", () => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("notepad.exe", Paths.LogFile) { UseShellExecute = true })));
         buttons.Children.Add(B("רישיון", LicenseDialog));
         _install = B("התקנת השירות (נדרש כדי שהחסימות יפעלו)", InstallService);
