@@ -6,7 +6,11 @@
     <AssemblyName>TimeLock</AssemblyName>
     <RootNamespace>TimeLock.App</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\..\assets\timelock.ico</ApplicationIcon>
   </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="..\..\assets\timelock.ico" Link="timelock.ico" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="System.ServiceProcess.ServiceController" Version="8.0.1" />
   </ItemGroup>

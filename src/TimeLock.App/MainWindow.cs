@@ -20,6 +20,7 @@ public sealed class MainWindow : Window
 
     public MainWindow()
     {
+        Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/timelock.ico"));
         Title = "TimeLock - חסימות לפי שעות (גרסה " + AppInfo.Version + ")"; Width = 780; Height = 560; FontSize = 14;
         FlowDirection = FlowDirection.RightToLeft; WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Loaded += (_, _) =>

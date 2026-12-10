@@ -67,7 +67,7 @@ public static class Installer
             if (File.Exists(appPath))
                 Run.Exe("powershell", "-NoProfile", "-Command",
                     "$s=(New-Object -ComObject WScript.Shell).CreateShortcut('C:\\Users\\Public\\Desktop\\TimeLock.lnk');" +
-                    $"$s.TargetPath='{appPath}';$s.Save()");
+                    $"$s.TargetPath='{appPath}';$s.IconLocation='{appPath},0';$s.Save()");
             Console.WriteLine($"הותקן ב-{target} והופעל (גרסה {AppInfo.Version}). מכאן התוכנה מתעדכנת לבד.");
             return 0;
         }
