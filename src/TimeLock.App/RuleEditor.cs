@@ -128,10 +128,17 @@ public sealed class RuleEditor : Window
         Add(box, 4);
         Add(new TextBlock { Text = "תוכנות נוספות שאינן ברשימה (שמות קבצים, מופרדים בפסיק)" }, 8); Add(_extra, 2);
 
-        var ok = new Button { Content = "שמירה", IsDefault = true, Padding = new Thickness(24, 5, 24, 5), Margin = new Thickness(0, 14, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
+        var ok = new Button { Content = "שמירה", IsDefault = true, Padding = new Thickness(28, 6, 28, 6), Margin = new Thickness(0, 0, 8, 0) };
         ok.Click += (_, _) => Save();
-        Add(ok, 14);
-        Content = new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        var cancel = new Button { Content = "ביטול", IsCancel = true, Padding = new Thickness(20, 6, 20, 6) };
+        var bar = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(14, 8, 14, 10) };
+        bar.Children.Add(ok); bar.Children.Add(cancel);
+        var dock = new DockPanel();
+        DockPanel.SetDock(bar, Dock.Bottom);
+        dock.Children.Add(bar);
+        dock.Children.Add(new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        Content = dock;
+        MaxHeight = SystemParameters.WorkArea.Height;
 
         Loaded += (_, _) =>
         {
