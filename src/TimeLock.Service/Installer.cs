@@ -3,6 +3,24 @@ namespace TimeLock.Service;
 public static class Installer
 {
     public const string ServiceName = "TimeLock";
+    const string AppTask = "TimeLockApp";
+
+    /// <summary>משימה מתוזמנת עם הרשאה גבוהה וקיצור דרך שמפעיל אותה, כדי ש-Windows לא ישאל אישור בכל פתיחה.
+    /// בטוח להריץ שוב ושוב (השירות עושה זאת בכל הפעלה).</summary>
+    public static void EnsureAppEntry(string dir)
+    {
+        var appPath = Path.Combine(dir, "TimeLock.exe");
+        if (!File.Exists(appPath)) return;
+        Run.Exe("powershell", "-NoProfile", "-Command",
+            $"Register-ScheduledTask -TaskName '{AppTask}' -Force " +
+            $"-Action (New-ScheduledTaskAction -Execute '{appPath}') " +
+            "-Principal (New-ScheduledTaskPrincipal -GroupId 'BUILTIN\\Administrators' -RunLevel Highest) " +
+            "-Settings (New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero)) | Out-Null");
+        Run.Exe("powershell", "-NoProfile", "-Command",
+            "$s=(New-Object -ComObject WScript.Shell).CreateShortcut('C:\\Users\\Public\\Desktop\\TimeLock.lnk');" +
+            $"$s.TargetPath='{Environment.SystemDirectory}\\schtasks.exe';$s.Arguments='/run /tn {AppTask}';" +
+            $"$s.IconLocation='{appPath},0';$s.WindowStyle=7;$s.Save()");
+    }
 
     public static int Handle(string[] args)
     {
@@ -14,6 +32,7 @@ public static class Installer
             case "--uninstall":
                 Run.Exe("sc.exe", "stop", ServiceName);
                 Run.Exe("sc.exe", "delete", ServiceName);
+                Run.Exe("schtasks.exe", "/delete", "/tn", AppTask, "/f");
                 Recovery.CleanAll(log);
                 Console.WriteLine("השירות הוסר והכול הוחזר לרגיל.");
                 return 0;
@@ -63,11 +82,7 @@ public static class Installer
             Run.Exe("sc.exe", "failure", ServiceName, "reset=", "60", "actions=", "restart/5000/restart/5000/restart/5000");
             Run.Exe("sc.exe", "start", ServiceName);
 
-            var appPath = Path.Combine(target, "TimeLock.exe");
-            if (File.Exists(appPath))
-                Run.Exe("powershell", "-NoProfile", "-Command",
-                    "$s=(New-Object -ComObject WScript.Shell).CreateShortcut('C:\\Users\\Public\\Desktop\\TimeLock.lnk');" +
-                    $"$s.TargetPath='{appPath}';$s.IconLocation='{appPath},0';$s.Save()");
+            EnsureAppEntry(target);
             Console.WriteLine($"הותקן ב-{target} והופעל (גרסה {AppInfo.Version}). מכאן התוכנה מתעדכנת לבד.");
             return 0;
         }

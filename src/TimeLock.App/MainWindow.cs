@@ -63,6 +63,7 @@ public sealed class MainWindow : Window
     {
         var root = new DockPanel { Margin = new Thickness(14) };
         var top = new StackPanel();
+        top.Children.Add(_clock);
         top.Children.Add(_status);
         top.Children.Add(_lic);
         DockPanel.SetDock(top, Dock.Top);
@@ -85,6 +86,8 @@ public sealed class MainWindow : Window
         buttons.Children.Add(B("הפעלה / כיבוי", ToggleRule));
         buttons.Children.Add(B("מחיקה", DeleteRule));
         buttons.Children.Add(B("שינוי סיסמה", ChangePassword));
+        buttons.Children.Add(B("שעון 12 / 24", () => { _cfg.Clock12 = !_cfg.Clock12; Save(); TickClock(); }));
+        buttons.Children.Add(B("יומן אירועים", () => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("notepad.exe", Paths.LogFile) { UseShellExecute = true })));
         buttons.Children.Add(B("רישיון", LicenseDialog));
         _install = B("התקנת השירות (נדרש כדי שהחסימות יפעלו)", InstallService);
         buttons.Children.Add(_install);
@@ -93,6 +96,20 @@ public sealed class MainWindow : Window
 
         root.Children.Add(_list);
         Content = root;
+        var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        t.Tick += (_, _) => TickClock();
+        t.Start();
+        TickClock();
+    }
+
+    readonly TextBlock _clock = new() { FontSize = 18, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 6) };
+
+    void TickClock()
+    {
+        var n = DateTime.Now;
+        var he = new System.Globalization.CultureInfo("he-IL");
+        _clock.Text = "עכשיו במחשב: " + n.ToString("dddd, dd/MM/yyyy", he) + "  " +
+            (_cfg.Clock12 ? n.ToString("hh:mm:ss tt", System.Globalization.CultureInfo.InvariantCulture) : n.ToString("HH:mm:ss"));
     }
 
     void Save() => _store.Save(_cfg);

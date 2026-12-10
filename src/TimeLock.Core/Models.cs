@@ -53,5 +53,6 @@ public sealed class AppConfig
     public DateTime? FirstRunUtc { get; set; }
     public string? LicenseKey { get; set; }
     public List<BlockRule> Rules { get; set; } = new();
+    public bool Clock12 { get; set; }
     public List<KnownApp> Apps { get; set; } = new();
 }

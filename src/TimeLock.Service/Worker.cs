@@ -23,6 +23,7 @@ public sealed class Worker : BackgroundService
         _log.Write("השירות התחיל");
         Recovery.CleanAll(_log);
         Updater.CleanupOld();
+        Safe("קיצור דרך", () => Installer.EnsureAppEntry(AppContext.BaseDirectory));
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
         try
         {
