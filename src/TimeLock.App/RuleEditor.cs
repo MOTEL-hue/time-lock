@@ -60,7 +60,11 @@ public sealed class RuleEditor : Window
         var ct = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         ct.Tick += (_, _) => _clockLine.Text = ClockText.Now(cfg.Clock12);
         ct.Start(); Closed += (_, _) => ct.Stop();
-        Add(_clockLine, 0);
+        var clockRow = new StackPanel { Orientation = Orientation.Horizontal };
+        var toggle = new Button { Content = "שעון 12 / 24", Padding = new Thickness(10, 2, 10, 2), Margin = new Thickness(12, 0, 0, 0) };
+        toggle.Click += (_, _) => { cfg.Clock12 = !cfg.Clock12; save(); _clockLine.Text = ClockText.Now(cfg.Clock12); };
+        clockRow.Children.Add(_clockLine); clockRow.Children.Add(toggle);
+        Add(clockRow, 0);
         Add(Label("שם החסימה"), 10); Add(_name, 2);
         Add(Label("מתי"), 10);
         var modes = new StackPanel { Orientation = Orientation.Horizontal };
