@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TimeLock - מדריך למשתמש</title>
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--text:#1d2433;--muted:#64748b;--accent:#2563eb;--warn:#b45309;--line:#e2e8f0}
+@media (prefers-color-scheme:dark){:root{--bg:#0f172a;--card:#1e293b;--text:#e2e8f0;--muted:#94a3b8;--accent:#60a5fa;--warn:#fbbf24;--line:#334155}}
+body{font-family:Arial,sans-serif;background:var(--bg);color:var(--text);margin:0;line-height:1.75}
+main{max-width:760px;margin:0 auto;padding:16px}
+h1{margin:.4em 0}h2{margin-top:1.8em;border-bottom:2px solid var(--line);padding-bottom:.2em}h3{margin-bottom:.2em}
+.card{background:var(--card);border-radius:12px;padding:14px 18px;margin:12px 0;box-shadow:0 1px 6px rgba(0,0,0,.08)}
+table{border-collapse:collapse;width:100%}td,th{border:1px solid var(--line);padding:6px 10px;text-align:right;vertical-align:top}th{background:var(--bg)}
+code{background:var(--bg);padding:1px 6px;border-radius:5px;direction:ltr;unicode-bidi:embed}
+.warn{border-right:4px solid var(--warn)}.muted{color:var(--muted)}
+</style></head><body><main>
+<h1>TimeLock - מדריך למשתמש</h1>
+<p class="muted">חסימות לפי שעות במחשב: רשת, WiFi, אתרים, תוכנות וקבצים. הגרסה במדריך: 1.0.9.</p>
+
+<h2>1. התקנה</h2>
+<div class="card"><ol>
+<li>הורידי את <code>TimeLock-win-x64.zip</code>, לחצי מקש ימני ← <strong>חלץ הכול</strong>.</li>
+<li>פתחי <code>TimeLock.exe</code> ואשרי הרשאת מנהל.</li>
+<li>לחצי <strong>"התקנת השירות"</strong> וענו כן. הקבצים מועתקים ל-Program Files ונוצר קיצור דרך בשולחן העבודה.</li>
+<li>מעכשיו פותחים את התוכנה מקיצור הדרך <strong>TimeLock</strong>.</li>
+</ol>
+<p>אם Windows מזהיר "מפרסם לא מוכר": "מידע נוסף" ← "הפעל בכל זאת". התקנה ידנית חלופית ב-PowerShell כמנהל: <code>.\TimeLock.Service.exe --install</code></p></div>
+
+<h2>2. כניסה ראשונה</h2>
+<div class="card">
+<p>בפעם הראשונה בוחרים <strong>סיסמה</strong> (לפחות 4 תווים), ומקבלים <strong>קוד חירום</strong> בן 8 ספרות. הקוד מוצג פעם אחת בלבד. רשמי אותו ושמרי במקום בטוח.</p>
+<p>בכל פתיחה של התוכנה מקלידים את הסיסמה (3 ניסיונות).</p></div>
+
+<h2>3. המסך הראשי</h2>
+<div class="card"><ul>
+<li><strong>שורת מצב:</strong> ירוק = השירות פועל והחסימות נאכפות. אדום = השירות לא פועל, ושום חסימה לא נאכפת.</li>
+<li><strong>תקופת ניסיון / רישיון:</strong> 14 ימי ניסיון, אחר כך נדרש רישיון.</li>
+<li><strong>רשימת החסימות:</strong> ✔ פעילה, ✖ כבויה. חסימה שפעילה כרגע מסומנת "פעילה עכשיו".</li></ul>
+<table><tr><th>כפתור</th><th>מה הוא עושה</th></tr>
+<tr><td>חסימה חדשה</td><td>פותח חלון ליצירת חסימה</td></tr>
+<tr><td>עריכה</td><td>שינוי חסימה קיימת</td></tr>
+<tr><td>הפעלה / כיבוי</td><td>מכבה חסימה בלי למחוק אותה</td></tr>
+<tr><td>מחיקה</td><td>מוחק חסימה</td></tr>
+<tr><td>שינוי סיסמה</td><td>דורש את הסיסמה הנוכחית</td></tr>
+<tr><td>רישיון</td><td>הזנת מפתח רישיון</td></tr>
+<tr><td>התקנת השירות</td><td>מופיע רק כשהשירות לא פועל</td></tr></table></div>
+
+<h2>4. יצירת חסימה</h2>
+<div class="card">
+<h3>שם, ימים ושעות</h3>
+<ul><li>סמני את הימים הרצויים.</li>
+<li>שעות בפורמט <code>10:00</code> עד <code>12:00</code>.</li>
+<li>אם ההתחלה והסוף זהות: <strong>כל היום</strong>.</li>
+<li>חסימה שחוצה חצות (למשל 22:00 עד 06:00) שייכת ליום שבו היא התחילה.</li></ul>
+<h3>חומרה</h3>
+<table><tr><th>רמה</th><th>מה אפשר לעשות בזמן שהחסימה פעילה</th></tr>
+<tr><td>קלה</td><td>לשנות, לכבות או למחוק עם הסיסמה</td></tr>
+<tr><td>בינונית</td><td>רק עם קוד החירום</td></tr>
+<tr><td>קשה</td><td>אי אפשר כלל עד סוף השעות, גם לא לך. התוכנה שואלת לאישור בעת השמירה.</td></tr></table>
+<h3>מה לחסום</h3>
+<table><tr><th>אפשרות</th><th>משמעות</th></tr>
+<tr><td>כיבוי כל כרטיסי הרשת</td><td>אין שום חיבור, גם לא רשת מקומית ומדפסת</td></tr>
+<tr><td>כיבוי WiFi בלבד</td><td>כרטיס ה-WiFi מכובה, חיבור בכבל נשאר</td></tr>
+<tr><td>חסימת אינטרנט</td><td>חומת אש חוסמת כתובות ברשת. הסימון "להשאיר רשת מקומית ומדפסת פתוחות" משאיר אותן</td></tr>
+<tr><td>כל הדפדפנים</td><td>סוגר Chrome, Edge, Firefox ועוד</td></tr>
+<tr><td>נגני מדיה</td><td>סוגר נגני וידאו ומוזיקה</td></tr>
+<tr><td>קבצי וידאו / שמע</td><td>סוגר כל תוכנה שנפתחה עם קובץ כזה</td></tr>
+<tr><td>אתרים</td><td>כתובת בכל שורה, למשל facebook.com</td></tr>
+<tr><td>תוכנות מהרשימה</td><td>ראי בסעיף הבא</td></tr></table></div>
+
+<h2>5. רשימת התוכנות במחשב</h2>
+<div class="card"><ul>
+<li>התוכנה סורקת את המחשב (תפריט התחל, תוכנות מותקנות ותוכנות פתוחות) ומציגה אותן ברשימה.</li>
+<li><strong>חיפוש:</strong> מקלידים חלק מהשם.</li>
+<li><strong>שינוי שם:</strong> כפתור "שינוי שם" ליד כל תוכנה. השם נשמר גם אחרי סריקה חוזרת.</li>
+<li><strong>סריקה מחדש:</strong> אחרי שהתקנת תוכנה חדשה.</li>
+<li><strong>תוכנות נוספות:</strong> שמות קבצים שאינם ברשימה, מופרדים בפסיק.</li></ul>
+<p>שני מצבים:</p>
+<ul><li><strong>"חסום את התוכנות שאסמן"</strong>: הן יסגרו מיד כשייפתחו.</li>
+<li><strong>"הכול חסום חוץ מהתוכנות שאסמן"</strong>: כל חלון תוכנה אחר ייסגר. אפשר לסמן למשל רק וורד ואקסל. חובה לסמן לפחות תוכנה אחת.</li></ul>
+<p class="muted">תוכנות מערכת (סייר הקבצים, מנהל המשימות ועוד) לעולם לא נסגרות.</p></div>
+
+<h2>6. עדכון אוטומטי</h2>
+<div class="card"><p>השירות בודק עדכונים כל כמה שעות. עדכון מוחל רק כשאין שום חסימה פעילה, אחרי בדיקה שהקובץ תקין. אם משהו נכשל, הגרסה הנוכחית ממשיכה לעבוד. לא צריך להתקין שוב.</p></div>
+
+<h2>7. תקלות ומצבי חירום</h2>
+<div class="card warn">
+<table><tr><th>מצב</th><th>מה עושים</th></tr>
+<tr><td>המחשב נשאר בלי רשת</td><td>הפעלה מחדש מחזירה הכול לרגיל. או ב-PowerShell כמנהל: <code>"C:\Program Files\TimeLock\TimeLock.Service.exe" --reset</code></td></tr>
+<tr><td>הסרה מלאה</td><td><code>"C:\Program Files\TimeLock\TimeLock.Service.exe" --uninstall</code></td></tr>
+<tr><td>השירות לא פועל</td><td>כפתור "התקנת השירות" במסך הראשי</td></tr>
+<tr><td>יומן אירועים</td><td><code>C:\ProgramData\TimeLock\log.txt</code></td></tr>
+<tr><td>שכחתי סיסמה</td><td>אין שחזור אוטומטי. הוסרה מלאה והתקנה מחדש מאפסות את ההגדרות. שמרי את קוד החירום.</td></tr></table></div>
+
+<h2>8. מגבלות שכדאי להכיר</h2>
+<div class="card"><ul>
+<li>מי שיש לו הרשאות מנהל במחשב ויודע לעצור את השירות, יכול לעקוף חסימה. זה המחיר של כך שהמחשב אף פעם לא נתקע.</li>
+<li>שינוי שעון המחשב עלול לעקוף חסימה לפי שעות.</li>
+<li>חסימת אתרים נעשית בקובץ hosts. דפדפן עם DNS מאובטח עלול לעקוף אותה.</li>
+<li>אפליקציות מחנות Microsoft לא תמיד נסגרות במצב "הכול חסום חוץ מ...".</li>
+<li>כרטיסי רשת וירטואליים (VPN, מכונות וירטואליות) לא מכובים.</li>
+<li>חסימת התקנים (USB, מדפסת, שמע) עדיין לא קיימת.</li>
+<li>התוכנה חדשה ועוד לא נבדקה בשטח. מומלץ להתחיל בחסימה קלה וקצרה.</li></ul></div>
+</main></body></html>
