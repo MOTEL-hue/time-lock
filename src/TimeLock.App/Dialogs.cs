@@ -6,7 +6,7 @@ namespace TimeLock.App;
 public static class Dialogs
 {
     /// <summary>חלון קלט קטן. מחזיר null אם בוטל.</summary>
-    public static string? Ask(Window? owner, string title, string prompt, bool secret = true)
+    public static string? Ask(Window? owner, string title, string prompt, bool secret = true, string initial = "")
     {
         var w = new Window
         {
@@ -16,7 +16,7 @@ public static class Dialogs
         };
         var sp = new StackPanel { Margin = new Thickness(16) };
         sp.Children.Add(new TextBlock { Text = prompt, Margin = new Thickness(0, 0, 0, 8), TextWrapping = TextWrapping.Wrap, MaxWidth = 420 });
-        Control box = secret ? new PasswordBox() : new TextBox();
+        Control box = secret ? new PasswordBox() : new TextBox { Text = initial };
         sp.Children.Add(box);
         var ok = new Button { Content = "אישור", IsDefault = true, Margin = new Thickness(0, 12, 0, 0), Padding = new Thickness(18, 4, 18, 4), HorizontalAlignment = HorizontalAlignment.Left };
         ok.Click += (_, _) => w.DialogResult = true;

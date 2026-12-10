@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 
 namespace TimeLock.App;
 
@@ -26,23 +27,22 @@ public sealed class RuleEditor : Window
     readonly CheckBox _video = new() { Content = "פתיחת קבצי וידאו מכל סוג" };
     readonly CheckBox _audio = new() { Content = "פתיחת קבצי שמע מכל סוג" };
     readonly TextBox _sites = new() { AcceptsReturn = true, Height = 54, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-    readonly TextBox _progs = new() { AcceptsReturn = true, Height = 54, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-    readonly CheckBox _except = new() { Content = "הכול חסום חוץ מהתוכנות שאסמן כאן:" };
-    readonly (string Token, CheckBox Box)[] _exceptApps =
-    {
-        ("@Word", new CheckBox { Content = "וורד" }), ("@Excel", new CheckBox { Content = "אקסל" }),
-        ("@PowerPoint", new CheckBox { Content = "פאוורפוינט" }), ("@Outlook", new CheckBox { Content = "אאוטלוק" }),
-        ("@Pdf", new CheckBox { Content = "קורא PDF" }), ("@Notepad", new CheckBox { Content = "פנקס רשימות" }),
-        ("@Browsers", new CheckBox { Content = "דפדפנים" })
-    };
-    readonly TextBox _exceptExtra = new();
+    readonly TextBox _search = new();
+    readonly StackPanel _appsPanel = new();
+    readonly HashSet<string> _checked = new(StringComparer.OrdinalIgnoreCase);
+    readonly RadioButton _modeBlock = new() { Content = "חסום את התוכנות שאסמן", IsChecked = true, GroupName = "mode" };
+    readonly RadioButton _modeExcept = new() { Content = "הכול חסום חוץ מהתוכנות שאסמן (רק הן יישארו פתוחות)", GroupName = "mode" };
+    readonly TextBox _extra = new();
+    readonly AppConfig _cfg;
+    readonly Action _save;
 
     public BlockRule? Result { get; private set; }
 
-    public RuleEditor(Window owner, BlockRule? existing)
+    public RuleEditor(Window owner, BlockRule? existing, AppConfig cfg, Action save)
     {
+        _cfg = cfg; _save = save;
         Owner = owner; Title = existing == null ? "חסימה חדשה" : "עריכת חסימה";
-        FlowDirection = FlowDirection.RightToLeft; Width = 560; Height = 700;
+        FlowDirection = FlowDirection.RightToLeft; Width = 560; Height = 860;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         _id = existing?.Id ?? Guid.NewGuid();
 
@@ -75,18 +75,32 @@ public sealed class RuleEditor : Window
         Add(Label("מה לחסום"), 10);
         foreach (var c in new UIElement[] { _all, _wifi, _net, _local, _browsers, _players, _video, _audio }) Add(c, 3);
         Add(new TextBlock { Text = "אתרים לחסימה (אחד בכל שורה, למשל facebook.com)" }, 8); Add(_sites, 2);
-        Add(new TextBlock { Text = "תוכנות לחסימה (שם הקובץ, אחד בכל שורה, למשל notepad)" }, 8); Add(_progs, 2);
-        Add(_except, 8);
-        var apps = new WrapPanel();
-        foreach (var (_, b) in _exceptApps) { b.Margin = new Thickness(0, 0, 12, 0); apps.Children.Add(b); }
-        Add(apps, 2);
-        Add(new TextBlock { Text = "תוכנות נוספות מותרות (שמות קבצים, מופרדים בפסיק)" }, 4); Add(_exceptExtra, 2);
+        Add(Label("תוכנות במחשב"), 12);
+        Add(_modeBlock, 3); Add(_modeExcept, 3);
+        var tools = new DockPanel();
+        var rescan = new Button { Content = "סריקה מחדש של המחשב", Padding = new Thickness(10, 2, 10, 2), Margin = new Thickness(8, 0, 0, 0) };
+        rescan.Click += (_, _) => Rescan();
+        DockPanel.SetDock(rescan, Dock.Left);
+        tools.Children.Add(rescan);
+        _search.ToolTip = "חיפוש בשם התוכנה";
+        _search.TextChanged += (_, _) => FillList();
+        tools.Children.Add(_search);
+        Add(tools, 4);
+        Add(new TextBlock { Text = "סמן את התוכנות. אפשר לשנות שם של תוכנה בכפתור \"שינוי שם\".", Foreground = System.Windows.Media.Brushes.Gray }, 2);
+        var box = new ScrollViewer { Height = 230, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = _appsPanel,
+            BorderBrush = System.Windows.Media.Brushes.LightGray, BorderThickness = new Thickness(1) };
+        Add(box, 4);
+        Add(new TextBlock { Text = "תוכנות נוספות שאינן ברשימה (שמות קבצים, מופרדים בפסיק)" }, 8); Add(_extra, 2);
 
         var ok = new Button { Content = "שמירה", IsDefault = true, Padding = new Thickness(24, 5, 24, 5), Margin = new Thickness(0, 14, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
         ok.Click += (_, _) => Save();
         Add(ok, 14);
         Content = new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
 
+        Loaded += (_, _) =>
+        {
+            if (_cfg.Apps.Count == 0) Rescan(); else FillList();
+        };
         Load(existing);
     }
 
@@ -131,18 +145,66 @@ public sealed class RuleEditor : Window
                     if (t.Values.Contains("@audio")) _audio.IsChecked = true;
                     break;
                 case TargetKind.Websites: _sites.Text = string.Join(Environment.NewLine, t.Values); break;
-                case TargetKind.Programs: _progs.Text = string.Join(Environment.NewLine, t.Values); break;
+                case TargetKind.Programs:
+                    foreach (var v in t.Values) Check(v);
+                    break;
                 case TargetKind.AllExcept:
-                    _except.IsChecked = true;
-                    var extra = new List<string>();
+                    _modeExcept.IsChecked = true;
                     foreach (var v in t.Values)
-                    {
-                        var m = _exceptApps.FirstOrDefault(a => a.Token.Equals(v, StringComparison.OrdinalIgnoreCase));
-                        if (m.Box != null) m.Box.IsChecked = true; else extra.Add(v);
-                    }
-                    _exceptExtra.Text = string.Join(", ", extra);
+                        foreach (var exe in Catalog.ExpandCategory(v)) Check(exe);
                     break;
             }
+        }
+    }
+
+    void Check(string exe)
+    {
+        var n = Catalog.NormalizeProcess(exe);
+        if (n == null) return;
+        _checked.Add(n);
+        if (!_cfg.Apps.Any(a => a.Exe.Equals(n, StringComparison.OrdinalIgnoreCase)))
+            _cfg.Apps.Add(new KnownApp { Exe = n, Name = n });
+    }
+
+    void Rescan()
+    {
+        Mouse.OverrideCursor = Cursors.Wait;
+        try
+        {
+            _cfg.Apps = KnownApps.Merge(_cfg.Apps, AppScanner.Scan());
+            try { _save(); } catch (Exception) { /* נשמר בשמירת החסימה */ }
+        }
+        finally { Mouse.OverrideCursor = null; }
+        FillList();
+    }
+
+    void FillList()
+    {
+        _appsPanel.Children.Clear();
+        var q = _search.Text.Trim();
+        foreach (var app in _cfg.Apps
+                     .Where(a => q.Length == 0 || a.Name.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                                 a.Exe.Contains(q, StringComparison.OrdinalIgnoreCase))
+                     .OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).ToList())
+        {
+            var a = app;
+            var row = new DockPanel { Margin = new Thickness(4, 2, 4, 2) };
+            var rename = new Button { Content = "שינוי שם", Padding = new Thickness(8, 0, 8, 0), Margin = new Thickness(8, 0, 0, 0) };
+            DockPanel.SetDock(rename, Dock.Left);
+            var cb = new CheckBox { Content = $"{a.Name}  ({a.Exe})", IsChecked = _checked.Contains(a.Exe) };
+            cb.Checked += (_, _) => _checked.Add(a.Exe);
+            cb.Unchecked += (_, _) => _checked.Remove(a.Exe);
+            rename.Click += (_, _) =>
+            {
+                var name = Dialogs.Ask(this, "שינוי שם", "שם חדש לתוכנה:", secret: false, initial: a.Name);
+                if (string.IsNullOrWhiteSpace(name)) return;
+                a.Name = name.Trim();
+                try { _save(); } catch (Exception) { }
+                FillList();
+            };
+            row.Children.Add(rename);
+            row.Children.Add(cb);
+            _appsPanel.Children.Add(row);
         }
     }
 
@@ -171,16 +233,19 @@ public sealed class RuleEditor : Window
         var bad = sites.Where(x => Catalog.NormalizeSite(x) == null).ToList();
         if (bad.Count > 0) { Dialogs.Error(this, "כתובת אתר לא תקינה: " + bad[0]); return; }
         if (sites.Count > 0) r.Targets.Add(new Target { Kind = TargetKind.Websites, Values = sites });
-        var progs = Split(_progs.Text).Where(x => Catalog.NormalizeProcess(x) != null).ToList();
-        if (progs.Count > 0) r.Targets.Add(new Target { Kind = TargetKind.Programs, Values = progs });
-
-        if (_except.IsChecked == true)
+        var exes = new HashSet<string>(_checked, StringComparer.OrdinalIgnoreCase);
+        foreach (var x in Split(_extra.Text))
         {
-            var allowed = _exceptApps.Where(a => a.Box.IsChecked == true).Select(a => a.Token).ToList();
-            allowed.AddRange(Split(_exceptExtra.Text));
-            if (allowed.Count == 0) { Dialogs.Error(this, "במצב \"הכול חסום חוץ מ...\" צריך לסמן לפחות תוכנה אחת מותרת."); return; }
-            r.Targets.Add(new Target { Kind = TargetKind.AllExcept, Values = allowed });
+            var n = Catalog.NormalizeProcess(x);
+            if (n != null) exes.Add(n);
         }
+        if (_modeExcept.IsChecked == true)
+        {
+            if (exes.Count == 0) { Dialogs.Error(this, "במצב \"הכול חסום חוץ מ...\" צריך לסמן לפחות תוכנה אחת מותרת."); return; }
+            r.Targets.Add(new Target { Kind = TargetKind.AllExcept, Values = exes.OrderBy(x => x).ToList() });
+        }
+        else if (exes.Count > 0)
+            r.Targets.Add(new Target { Kind = TargetKind.Programs, Values = exes.OrderBy(x => x).ToList() });
         if (r.Targets.Count == 0) { Dialogs.Error(this, "צריך לבחור לפחות דבר אחד לחסום."); return; }
 
         if (r.Strictness == Strictness.Hard &&

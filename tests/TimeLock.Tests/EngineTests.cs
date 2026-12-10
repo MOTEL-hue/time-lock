@@ -63,3 +63,30 @@ public class EngineTests
         Assert.DoesNotContain("x y", e);
     }
 }
+
+public class KnownAppsTests
+{
+    [Fact]
+    public void MergeKeepsEditedNamesAndAddsNew()
+    {
+        var existing = new List<KnownApp> { new() { Exe = "chrome", Name = "הדפדפן שלי" } };
+        var scanned = new List<KnownApp>
+        {
+            new() { Exe = "Chrome", Name = "Google Chrome", Path = @"C:\c\chrome.exe" },
+            new() { Exe = "winword", Name = "Word" }
+        };
+        var merged = KnownApps.Merge(existing, scanned);
+        Assert.Equal(2, merged.Count);
+        var chrome = merged.Single(a => a.Exe.Equals("chrome", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal("הדפדפן שלי", chrome.Name);
+        Assert.Equal(@"C:\c\chrome.exe", chrome.Path);
+        Assert.Contains(merged, a => a.Exe == "winword");
+    }
+
+    [Fact]
+    public void MergeNeverDropsExistingApps()
+    {
+        var existing = new List<KnownApp> { new() { Exe = "old", Name = "ישנה" } };
+        Assert.Single(KnownApps.Merge(existing, Array.Empty<KnownApp>()));
+    }
+}

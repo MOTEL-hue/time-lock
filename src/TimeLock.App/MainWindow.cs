@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.ServiceProcess;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 
 namespace TimeLock.App;
 
@@ -14,6 +15,7 @@ public sealed class MainWindow : Window
     readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap };
     readonly TextBlock _lic = new();
     List<BlockRule> _shown = new();
+    Button _install = new();
 
     public MainWindow()
     {
@@ -82,6 +84,8 @@ public sealed class MainWindow : Window
         buttons.Children.Add(B("מחיקה", DeleteRule));
         buttons.Children.Add(B("שינוי סיסמה", ChangePassword));
         buttons.Children.Add(B("רישיון", LicenseDialog));
+        _install = B("התקנת השירות (נדרש כדי שהחסימות יפעלו)", InstallService);
+        buttons.Children.Add(_install);
         DockPanel.SetDock(buttons, Dock.Bottom);
         root.Children.Add(buttons);
 
@@ -99,6 +103,7 @@ public sealed class MainWindow : Window
         foreach (var r in _shown) _list.Items.Add(Describe(r, now));
         if (_shown.Count == 0) _list.Items.Add("אין חסימות עדיין. לחץ על \"חסימה חדשה\".");
         _status.Text = ServiceText();
+        _install.Visibility = _status.Text.StartsWith("השירות פועל") ? Visibility.Collapsed : Visibility.Visible;
         _status.Foreground = _status.Text.StartsWith("השירות פועל") ? System.Windows.Media.Brushes.DarkGreen : System.Windows.Media.Brushes.Firebrick;
         var lic = LicenseService.Evaluate(_cfg, DateTime.UtcNow);
         _lic.Text = lic.Status switch
@@ -166,14 +171,14 @@ public sealed class MainWindow : Window
 
     void NewRule()
     {
-        var ed = new RuleEditor(this, null);
+        var ed = new RuleEditor(this, null, _cfg, Save);
         if (ed.ShowDialog() == true && ed.Result != null) { _cfg.Rules.Add(ed.Result); Save(); Refresh(); }
     }
 
     void EditRule()
     {
         var r = Selected(); if (r == null || !Guard(r)) return;
-        var ed = new RuleEditor(this, r);
+        var ed = new RuleEditor(this, r, _cfg, Save);
         if (ed.ShowDialog() != true || ed.Result == null) return;
         _cfg.Rules[_cfg.Rules.IndexOf(r)] = ed.Result; Save(); Refresh();
     }
@@ -190,6 +195,34 @@ public sealed class MainWindow : Window
         var r = Selected(); if (r == null || !Guard(r)) return;
         if (!Dialogs.Confirm(this, "למחוק את החסימה \"" + r.Name + "\"?")) return;
         _cfg.Rules.Remove(r); Save(); Refresh();
+    }
+
+    void InstallService()
+    {
+        var dir = Path.GetDirectoryName(Environment.ProcessPath) ?? "";
+        var exe = Path.Combine(dir, "TimeLock.Service.exe");
+        if (!File.Exists(exe))
+        {
+            Dialogs.Error(this, "לא נמצא הקובץ TimeLock.Service.exe באותה תיקייה של התוכנה. פתח את קובץ ה-zip המלא והרץ משם.");
+            return;
+        }
+        if (!Dialogs.Confirm(this, "להתקין את שירות TimeLock במחשב? ההתקנה מעתיקה את הקבצים ל-Program Files ויוצרת קיצור דרך בשולחן העבודה.")) return;
+        Mouse.OverrideCursor = System.Windows.Input.Cursors.Wait;
+        int code;
+        try
+        {
+            var psi = new System.Diagnostics.ProcessStartInfo(exe, "--install")
+            { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+            using var p = System.Diagnostics.Process.Start(psi)!;
+            p.StandardOutput.ReadToEnd();
+            p.StandardError.ReadToEnd();
+            p.WaitForExit(90000);
+            code = p.ExitCode;
+        }
+        finally { Mouse.OverrideCursor = null; }
+        Refresh();
+        if (code == 0) Dialogs.Info(this, "השירות הותקן. מעכשיו פותחים את התוכנה מקיצור הדרך TimeLock בשולחן העבודה.");
+        else Dialogs.Error(this, "ההתקנה נכשלה. נסה להפעיל את התוכנה כמנהל, ולסגור חלונות TimeLock נוספים.");
     }
 
     void ChangePassword()

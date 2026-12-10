@@ -37,6 +37,14 @@ public sealed class BlockRule
     public List<Target> Targets { get; set; } = new();
 }
 
+/// <summary>תוכנה שנמצאה במחשב. השם ניתן לעריכה, והחסימה היא לפי שם קובץ ההרצה.</summary>
+public sealed class KnownApp
+{
+    public string Exe { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string? Path { get; set; }
+}
+
 public sealed class AppConfig
 {
     public int Version { get; set; } = 1;
@@ -45,4 +53,5 @@ public sealed class AppConfig
     public DateTime? FirstRunUtc { get; set; }
     public string? LicenseKey { get; set; }
     public List<BlockRule> Rules { get; set; } = new();
+    public List<KnownApp> Apps { get; set; } = new();
 }
