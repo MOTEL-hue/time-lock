@@ -86,4 +86,40 @@ public class ScheduleTests
         Assert.True(Schedule.IsActive(r, new DateTime(2026, 12, 21, 3, 0, 0)));
         Assert.False(Schedule.IsActive(r, new DateTime(2026, 12, 20, 3, 0, 0)));
     }
+
+    static BlockRule Daily() => new()
+    {
+        Days = Enum.GetValues<DayOfWeek>().ToList(), StartMinute = 10 * 60, EndMinute = 12 * 60
+    };
+
+    [Fact]
+    public void Skip_WhileActive_StopsUntilEndThenReturnsTomorrow()
+    {
+        var r = Daily();
+        var now = new DateTime(2026, 12, 15, 11, 0, 0);
+        var end = Schedule.NextOccurrenceEnd(r, now);
+        Assert.Equal(new DateTime(2026, 12, 15, 12, 0, 0), end);
+        r.SkipUntil = end;
+        Assert.False(Schedule.IsActive(r, new DateTime(2026, 12, 15, 11, 30, 0)));
+        Assert.True(Schedule.IsActive(r, new DateTime(2026, 12, 16, 11, 0, 0)));
+    }
+
+    [Fact]
+    public void Skip_BeforeStart_SkipsTodaysOccurrenceOnly()
+    {
+        var r = Daily();
+        r.SkipUntil = Schedule.NextOccurrenceEnd(r, new DateTime(2026, 12, 15, 9, 0, 0));
+        Assert.False(Schedule.IsActive(r, new DateTime(2026, 12, 15, 10, 30, 0)));
+        Assert.True(Schedule.IsActive(r, new DateTime(2026, 12, 16, 10, 30, 0)));
+    }
+
+    [Fact]
+    public void Skip_Twice_SkipsTheFollowingOccurrenceToo()
+    {
+        var r = Daily();
+        var now = new DateTime(2026, 12, 15, 11, 0, 0);
+        r.SkipUntil = Schedule.NextOccurrenceEnd(r, now);
+        r.SkipUntil = Schedule.NextOccurrenceEnd(r, now);
+        Assert.Equal(new DateTime(2026, 12, 16, 12, 0, 0), r.SkipUntil);
+    }
 }

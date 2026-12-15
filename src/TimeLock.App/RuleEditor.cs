@@ -4,8 +4,8 @@ using System.Windows.Input;
 
 namespace TimeLock.App;
 
-/// <summary>חלון עריכת חסימה אחת.</summary>
-public sealed class RuleEditor : Window
+/// <summary>עריכת חסימה אחת. מוצגת בתוך החלון הראשי ולא בחלון נפרד.</summary>
+public sealed class RuleEditor : UserControl
 {
     static readonly (DayOfWeek Day, string Name)[] DayNames =
     {
@@ -43,14 +43,15 @@ public sealed class RuleEditor : Window
     readonly AppConfig _cfg;
     readonly Action _save;
 
+    readonly Window _win;
     public BlockRule? Result { get; private set; }
+    public event Action<BlockRule>? Saved;
+    public event Action? Cancelled;
 
     public RuleEditor(Window owner, BlockRule? existing, AppConfig cfg, Action save)
     {
         _cfg = cfg; _save = save;
-        Owner = owner; Title = existing == null ? "חסימה חדשה" : "עריכת חסימה";
-        FlowDirection = FlowDirection.RightToLeft; Width = 560; Height = 860;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        _win = owner;
         _id = existing?.Id ?? Guid.NewGuid();
 
         var root = new StackPanel { Margin = new Thickness(14) };
@@ -60,7 +61,7 @@ public sealed class RuleEditor : Window
         _clockLine.Text = ClockText.Now(cfg.Clock12);
         var ct = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         ct.Tick += (_, _) => _clockLine.Text = ClockText.Now(cfg.Clock12);
-        ct.Start(); Closed += (_, _) => ct.Stop();
+        ct.Start(); Unloaded += (_, _) => ct.Stop();
         var clockRow = new StackPanel { Orientation = Orientation.Horizontal };
         var toggle = new Button { Content = "שעון 12 / 24", Padding = new Thickness(10, 2, 10, 2), Margin = new Thickness(12, 0, 0, 0) };
         toggle.Click += (_, _) =>
@@ -131,6 +132,7 @@ public sealed class RuleEditor : Window
         var ok = new Button { Content = "שמירה", IsDefault = true, Padding = new Thickness(28, 6, 28, 6), Margin = new Thickness(0, 0, 8, 0) };
         ok.Click += (_, _) => Save();
         var cancel = new Button { Content = "ביטול", IsCancel = true, Padding = new Thickness(20, 6, 20, 6) };
+        cancel.Click += (_, _) => Cancelled?.Invoke();
         var bar = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(14, 8, 14, 10) };
         bar.Children.Add(ok); bar.Children.Add(cancel);
         var dock = new DockPanel();
@@ -138,7 +140,6 @@ public sealed class RuleEditor : Window
         dock.Children.Add(bar);
         dock.Children.Add(new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         Content = dock;
-        MaxHeight = SystemParameters.WorkArea.Height;
 
         Loaded += (_, _) =>
         {
@@ -262,7 +263,7 @@ public sealed class RuleEditor : Window
             cb.Unchecked += (_, _) => _checked.Remove(a.Exe);
             rename.Click += (_, _) =>
             {
-                var name = Dialogs.Ask(this, "שינוי שם", "שם חדש לתוכנה:", secret: false, initial: a.Name);
+                var name = Dialogs.Ask(_win, "שינוי שם", "שם חדש לתוכנה:", secret: false, initial: a.Name);
                 if (string.IsNullOrWhiteSpace(name)) return;
                 a.Name = name.Trim();
                 try { _save(); } catch (Exception) { }
@@ -277,15 +278,15 @@ public sealed class RuleEditor : Window
     void Save()
     {
         if (!ReadTime(_start, _startAp, out var s) | !ReadTime(_end, _endAp, out var e))
-        { Dialogs.Error(this, _cfg.Clock12 ? "השעות צריכות להיכתב כך: 3:54 ולבחור AM או PM." : "השעות צריכות להיכתב כך: 10:00"); return; }
+        { Dialogs.Error(_win, _cfg.Clock12 ? "השעות צריכות להיכתב כך: 3:54 ולבחור AM או PM." : "השעות צריכות להיכתב כך: 10:00"); return; }
         var days = _days.Where(d => d.Box.IsChecked == true).Select(d => d.Day).ToList();
         bool byDate = _modeDates.IsChecked == true;
         if (byDate)
         {
-            if (_from.SelectedDate == null) { Dialogs.Error(this, "צריך לבחור תאריך התחלה."); return; }
-            if (_to.SelectedDate != null && _to.SelectedDate < _from.SelectedDate) { Dialogs.Error(this, "תאריך הסיום לפני תאריך ההתחלה."); return; }
+            if (_from.SelectedDate == null) { Dialogs.Error(_win, "צריך לבחור תאריך התחלה."); return; }
+            if (_to.SelectedDate != null && _to.SelectedDate < _from.SelectedDate) { Dialogs.Error(_win, "תאריך הסיום לפני תאריך ההתחלה."); return; }
         }
-        else if (days.Count == 0) { Dialogs.Error(this, "צריך לבחור לפחות יום אחד."); return; }
+        else if (days.Count == 0) { Dialogs.Error(_win, "צריך לבחור לפחות יום אחד."); return; }
 
         var r = new BlockRule
         {
@@ -303,7 +304,7 @@ public sealed class RuleEditor : Window
 
         var sites = Split(_sites.Text);
         var bad = sites.Where(x => Catalog.NormalizeSite(x) == null).ToList();
-        if (bad.Count > 0) { Dialogs.Error(this, "כתובת אתר לא תקינה: " + bad[0]); return; }
+        if (bad.Count > 0) { Dialogs.Error(_win, "כתובת אתר לא תקינה: " + bad[0]); return; }
         if (sites.Count > 0) r.Targets.Add(new Target { Kind = TargetKind.Websites, Values = sites });
         var exes = new HashSet<string>(_checked, StringComparer.OrdinalIgnoreCase);
         foreach (var x in Split(_extra.Text))
@@ -313,16 +314,16 @@ public sealed class RuleEditor : Window
         }
         if (_modeExcept.IsChecked == true)
         {
-            if (exes.Count == 0) { Dialogs.Error(this, "במצב \"הכול חסום חוץ מ...\" צריך לסמן לפחות תוכנה אחת מותרת."); return; }
+            if (exes.Count == 0) { Dialogs.Error(_win, "במצב \"הכול חסום חוץ מ...\" צריך לסמן לפחות תוכנה אחת מותרת."); return; }
             r.Targets.Add(new Target { Kind = TargetKind.AllExcept, Values = exes.OrderBy(x => x).ToList() });
         }
         else if (exes.Count > 0)
             r.Targets.Add(new Target { Kind = TargetKind.Programs, Values = exes.OrderBy(x => x).ToList() });
-        if (r.Targets.Count == 0) { Dialogs.Error(this, "צריך לבחור לפחות דבר אחד לחסום."); return; }
+        if (r.Targets.Count == 0) { Dialogs.Error(_win, "צריך לבחור לפחות דבר אחד לחסום."); return; }
 
         if (r.Strictness == Strictness.Hard &&
-            !Dialogs.Confirm(this, "חסימה קשה לא ניתנת לביטול עד סוף השעות, גם לא על ידך. להמשיך?")) return;
+            !Dialogs.Confirm(_win, "חסימה קשה לא ניתנת לביטול עד סוף השעות, גם לא על ידך. להמשיך?")) return;
         Result = r;
-        DialogResult = true;
+        Saved?.Invoke(r);
     }
 }

@@ -13,7 +13,25 @@ public static class Schedule
         return r.Days.Contains(date.DayOfWeek);
     }
 
-    public static bool IsActive(BlockRule r, DateTime now)
+    public static bool IsActive(BlockRule r, DateTime now) =>
+        Raw(r, now) && !(r.SkipUntil != null && now < r.SkipUntil);
+
+    /// <summary>סוף ההפעלה הקרובה (או הנוכחית) של החסימה, לפי ההגדרות ובלי להתחשב בדילוג שכבר קיים. null אם אין הפעלה בשבוע הקרוב.</summary>
+    public static DateTime? NextOccurrenceEnd(BlockRule r, DateTime now)
+    {
+        var t = new DateTime(now.Year, now.Month, now.Day, now.Hour, now.Minute, 0);
+        if (r.SkipUntil != null && r.SkipUntil > t) t = new DateTime(r.SkipUntil.Value.Year, r.SkipUntil.Value.Month, r.SkipUntil.Value.Day, r.SkipUntil.Value.Hour, r.SkipUntil.Value.Minute, 0);
+        bool started = false;
+        for (int i = 0; i < 9 * 24 * 60; i++, t = t.AddMinutes(1))
+        {
+            var on = Raw(r, t);
+            if (!started) { if (on) started = true; }
+            else if (!on) return t;
+        }
+        return null;
+    }
+
+    static bool Raw(BlockRule r, DateTime now)
     {
         if (!r.Enabled || (r.FromDate == null && r.Days.Count == 0)) return false;
         int m = now.Hour * 60 + now.Minute;

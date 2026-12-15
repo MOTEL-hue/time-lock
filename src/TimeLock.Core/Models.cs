@@ -31,6 +31,8 @@ public sealed class BlockRule
     /// <summary>חסימה בתאריכים מסוימים במקום ימים קבועים: מתאריך (כולל) עד תאריך (כולל). בלי "עד": יום אחד בלבד. כשמוגדר, הימים בשבוע לא נבדקים.</summary>
     public DateTime? FromDate { get; set; }
     public DateTime? ToDate { get; set; }
+    /// <summary>דילוג חד פעמי: עד הזמן הזה החסימה לא פועלת, ואחריו היא חוזרת לפעול לפי ההגדרות.</summary>
+    public DateTime? SkipUntil { get; set; }
     /// <summary>דקות מחצות. אם התחלה == סוף: כל היום.</summary>
     public int StartMinute { get; set; }
     public int EndMinute { get; set; }

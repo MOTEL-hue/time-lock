@@ -17,46 +17,84 @@ public sealed class MainWindow : Window
     readonly TextBlock _lic = new();
     List<BlockRule> _shown = new();
     Button _install = new();
+    UIElement? _mainContent;
 
     public MainWindow()
     {
         Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/timelock.ico"));
-        Title = "TimeLock - חסימות לפי שעות (גרסה " + AppInfo.Version + ")"; Width = 780; Height = 560; FontSize = 14;
+        Title = "TimeLock - חסימות לפי שעות (גרסה " + AppInfo.Version + ")"; Width = 800; Height = Math.Min(780, SystemParameters.WorkArea.Height - 40); FontSize = 14;
         FlowDirection = FlowDirection.RightToLeft; WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Loaded += (_, _) =>
         {
             try { _cfg = _store.Load(); }
             catch (Exception ex) { Dialogs.Error(this, "קובץ ההגדרות פגום: " + ex.Message); Close(); return; }
-            if (!Authenticate()) { Close(); return; }
-            BuildUi();
-            Refresh();
+            ShowLogin();
         };
     }
 
-    bool Authenticate()
+    void Enter() { BuildUi(); Refresh(); }
+
+    /// <summary>כניסה והגדרת סיסמה בתוך החלון הראשי, בלי חלון נפרד.</summary>
+    void ShowLogin()
     {
-        if (_cfg.PasswordHash == null)
+        bool first = _cfg.PasswordHash == null;
+        var sp = new StackPanel { Width = 340, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
+        sp.Children.Add(new TextBlock
         {
-            var p1 = Dialogs.Ask(this, "הגדרת סיסמה", "זו הפעלה ראשונה. בחר סיסמה לניהול החסימות (לפחות 4 תווים):");
-            if (p1 == null || p1.Length < 4) return false;
-            var p2 = Dialogs.Ask(this, "הגדרת סיסמה", "הקלד את הסיסמה שוב:");
-            if (p2 != p1) { Dialogs.Error(this, "הסיסמאות לא זהות."); return false; }
-            var code = RandomNumberGenerator.GetInt32(10_000_000, 100_000_000).ToString();
-            _cfg.PasswordHash = PasswordHasher.Hash(p1);
-            _cfg.EmergencyCodeHash = PasswordHasher.Hash(code);
-            _cfg.FirstRunUtc ??= DateTime.UtcNow;
-            Save();
-            Dialogs.Info(this, "קוד החירום שלך: " + code + "\n\nרשום אותו ושמור במקום בטוח. הוא יוצג רק עכשיו, והוא נדרש כדי לבטל חסימה בינונית.");
-            return true;
-        }
-        for (int i = 0; i < 3; i++)
+            Text = first ? "הפעלה ראשונה: בחר סיסמה לניהול החסימות (לפחות 4 תווים)" : "הקלד סיסמה כדי להיכנס",
+            FontSize = 16, FontWeight = FontWeights.Bold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10)
+        });
+        var p1 = new PasswordBox();
+        sp.Children.Add(p1);
+        PasswordBox? p2 = null;
+        if (first)
         {
-            var p = Dialogs.Ask(this, "כניסה", "הקלד סיסמה:");
-            if (p == null) return false;
-            if (PasswordHasher.Verify(p, _cfg.PasswordHash)) return true;
-            Dialogs.Error(this, "סיסמה שגויה.");
+            sp.Children.Add(new TextBlock { Text = "הקלד שוב:", Margin = new Thickness(0, 8, 0, 2) });
+            p2 = new PasswordBox();
+            sp.Children.Add(p2);
         }
-        return false;
+        var err = new TextBlock { Foreground = System.Windows.Media.Brushes.Firebrick, Margin = new Thickness(0, 8, 0, 0), TextWrapping = TextWrapping.Wrap };
+        var ok = new Button { Content = first ? "שמירה והמשך" : "כניסה", IsDefault = true, Padding = new Thickness(26, 6, 26, 6), Margin = new Thickness(0, 12, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
+        int tries = 0;
+        ok.Click += (_, _) =>
+        {
+            if (first)
+            {
+                if (p1.Password.Length < 4) { err.Text = "הסיסמה צריכה להכיל לפחות 4 תווים."; return; }
+                if (p1.Password != p2!.Password) { err.Text = "הסיסמאות לא זהות."; return; }
+                var code = RandomNumberGenerator.GetInt32(10_000_000, 100_000_000).ToString();
+                _cfg.PasswordHash = PasswordHasher.Hash(p1.Password);
+                _cfg.EmergencyCodeHash = PasswordHasher.Hash(code);
+                _cfg.FirstRunUtc ??= DateTime.UtcNow;
+                Save();
+                ShowEmergencyCode(code);
+                return;
+            }
+            if (PasswordHasher.Verify(p1.Password, _cfg.PasswordHash)) { Enter(); return; }
+            p1.Clear();
+            err.Text = "סיסמה שגויה.";
+            if (++tries >= 3) { Dialogs.Error(this, "3 ניסיונות שגויים."); Close(); }
+        };
+        sp.Children.Add(ok);
+        sp.Children.Add(err);
+        Content = new Grid { Children = { sp } };
+        Dispatcher.BeginInvoke(new Action(() => p1.Focus()));
+    }
+
+    void ShowEmergencyCode(string code)
+    {
+        var sp = new StackPanel { Width = 420, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
+        sp.Children.Add(new TextBlock { Text = "קוד החירום שלך", FontSize = 16, FontWeight = FontWeights.Bold });
+        sp.Children.Add(new TextBox { Text = code, IsReadOnly = true, FontSize = 30, FontWeight = FontWeights.Bold, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 10, 0, 10) });
+        sp.Children.Add(new TextBlock
+        {
+            Text = "רשום אותו ושמור במקום בטוח. הוא יוצג רק עכשיו, והוא נדרש כדי לבטל חסימה בינונית.",
+            TextWrapping = TextWrapping.Wrap
+        });
+        var go = new Button { Content = "רשמתי, המשך", IsDefault = true, Padding = new Thickness(26, 6, 26, 6), Margin = new Thickness(0, 14, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
+        go.Click += (_, _) => Enter();
+        sp.Children.Add(go);
+        Content = new Grid { Children = { sp } };
     }
 
     void BuildUi()
@@ -85,6 +123,7 @@ public sealed class MainWindow : Window
         buttons.Children.Add(B("חסימה חדשה", NewRule));
         buttons.Children.Add(B("עריכה", EditRule));
         buttons.Children.Add(B("הפעלה / כיבוי", ToggleRule));
+        buttons.Children.Add(B("דלג על ההפעלה הקרובה", SkipRule));
         buttons.Children.Add(B("מחיקה", DeleteRule));
         buttons.Children.Add(B("שינוי סיסמה", ChangePassword));
         buttons.Children.Add(B("שעון 12 / 24", () => { _cfg.Clock12 = !_cfg.Clock12; Save(); TickClock(); }));
@@ -97,7 +136,7 @@ public sealed class MainWindow : Window
         root.Children.Add(buttons);
 
         root.Children.Add(_list);
-        Content = root;
+        Content = _mainContent = root;
         var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         t.Tick += (_, _) => TickClock();
         t.Start();
@@ -163,6 +202,7 @@ public sealed class MainWindow : Window
             TargetKind.MediaPlayers => "נגנים", TargetKind.FileTypes => "קבצי מדיה", _ => "הכול חוץ מ..."
         }));
         var active = Schedule.IsActive(r, now) ? "  ◄ פעילה עכשיו" : "";
+        if (r.SkipUntil != null && r.SkipUntil > now) active += "  (מדולגת עד " + r.SkipUntil.Value.ToString("dd/MM HH:mm") + ")";
         return $"{(r.Enabled ? "✔" : "✖")}  {r.Name}  |  {days}  {time}  |  חומרה: {strict}  |  {what}{active}";
     }
 
@@ -194,25 +234,46 @@ public sealed class MainWindow : Window
         }
     }
 
-    void NewRule()
+    /// <summary>עריכת חסימה בתוך החלון הראשי (במקום חלון נפרד).</summary>
+    void ShowEditor(BlockRule? existing, Action<BlockRule> onSaved)
     {
-        var ed = new RuleEditor(this, null, _cfg, Save);
-        if (ed.ShowDialog() == true && ed.Result != null) { _cfg.Rules.Add(ed.Result); Save(); Refresh(); }
+        var ed = new RuleEditor(this, existing, _cfg, Save);
+        ed.Saved += r => { Content = _mainContent; onSaved(r); };
+        ed.Cancelled += () => Content = _mainContent;
+        Content = ed;
     }
+
+    void NewRule() => ShowEditor(null, r => { _cfg.Rules.Add(r); Save(); Refresh(); });
 
     void EditRule()
     {
         var r = Selected(); if (r == null || !Guard(r)) return;
-        var ed = new RuleEditor(this, r, _cfg, Save);
-        if (ed.ShowDialog() != true || ed.Result == null) return;
-        _cfg.Rules[_cfg.Rules.IndexOf(r)] = ed.Result; Save(); Refresh();
+        ShowEditor(r, nr => { var i = _cfg.Rules.IndexOf(r); if (i >= 0) _cfg.Rules[i] = nr; Save(); Refresh(); });
+    }
+
+    /// <summary>כיבוי חד פעמי: החסימה לא תפעל בהפעלה הקרובה (או הנוכחית), וחוזרת לפעול לבד אחר כך.</summary>
+    void SkipRule()
+    {
+        var r = Selected(); if (r == null) return;
+        if (r.SkipUntil != null && r.SkipUntil > DateTime.Now)
+        {
+            if (Dialogs.Confirm(this, "החסימה מדולגת עד " + r.SkipUntil.Value.ToString("dd/MM HH:mm") + ".\nלבטל את הדילוג ולהחזיר אותה לפעול?"))
+            { r.SkipUntil = null; Save(); Refresh(); }
+            return;
+        }
+        if (!r.Enabled) { Dialogs.Info(this, "החסימה כבויה לגמרי. אין מה לדלג."); return; }
+        if (!Guard(r)) return;
+        var end = Schedule.NextOccurrenceEnd(r, DateTime.Now);
+        if (end == null) { Dialogs.Info(this, "אין הפעלה של החסימה בשבוע הקרוב."); return; }
+        r.SkipUntil = end; Save(); Refresh();
+        Dialogs.Info(this, "החסימה לא תפעל עד " + end.Value.ToString("dd/MM HH:mm") + ". אחר כך היא חוזרת לפעול לבד, לפי ההגדרות.");
     }
 
     void ToggleRule()
     {
         var r = Selected(); if (r == null) return;
         if (r.Enabled && !Guard(r)) return;
-        r.Enabled = !r.Enabled; Save(); Refresh();
+        r.Enabled = !r.Enabled; r.SkipUntil = null; Save(); Refresh();
     }
 
     void DeleteRule()
