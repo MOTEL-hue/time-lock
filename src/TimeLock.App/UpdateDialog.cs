@@ -16,7 +16,7 @@ sealed class UpdateDialog : Window
     {
         Owner = owner; Title = "בדיקת עדכון"; Width = 460; SizeToContent = SizeToContent.Height;
         FlowDirection = FlowDirection.RightToLeft; WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        ResizeMode = ResizeMode.NoResize;
+        ResizeMode = ResizeMode.NoResize; Theme.Style(this);
         var close = new Button { Content = "סגירה", IsCancel = true, Padding = new Thickness(20, 4, 20, 4), Margin = new Thickness(0, 14, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
         var root = new StackPanel { Margin = new Thickness(18) };
         root.Children.Add(_text); root.Children.Add(_bar); root.Children.Add(close);

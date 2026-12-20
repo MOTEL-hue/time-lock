@@ -54,10 +54,12 @@ public sealed class RuleEditor : UserControl
         _win = owner;
         _id = existing?.Id ?? Guid.NewGuid();
 
-        var root = new StackPanel { Margin = new Thickness(14) };
+        Background = Theme.Bg;
+        var root = new StackPanel { Margin = new Thickness(20, 14, 20, 14) };
         void Add(UIElement e, double top = 6) { if (e is FrameworkElement f) f.Margin = new Thickness(0, top, 0, 0); root.Children.Add(e); }
-        TextBlock Label(string t) => new() { Text = t, FontWeight = FontWeights.SemiBold };
+        TextBlock Label(string t) => new() { Text = t, FontWeight = FontWeights.SemiBold, Foreground = Theme.Navy };
 
+        Add(new TextBlock { Text = existing == null ? "חסימה חדשה" : "עריכת חסימה", FontSize = 22, FontWeight = FontWeights.Bold, Foreground = Theme.Navy }, 0);
         _clockLine.Text = ClockText.Now(cfg.Clock12);
         var ct = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         ct.Tick += (_, _) => _clockLine.Text = ClockText.Now(cfg.Clock12);

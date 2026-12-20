@@ -14,7 +14,8 @@ public static class Dialogs
             WindowStartupLocation = WindowStartupLocation.CenterOwner, ResizeMode = ResizeMode.NoResize,
             FlowDirection = FlowDirection.RightToLeft, MinWidth = 340
         };
-        var sp = new StackPanel { Margin = new Thickness(16) };
+        Theme.Style(w);
+        var sp = new StackPanel { Margin = new Thickness(18) };
         sp.Children.Add(new TextBlock { Text = prompt, Margin = new Thickness(0, 0, 0, 8), TextWrapping = TextWrapping.Wrap, MaxWidth = 420 });
         Control box = secret ? new PasswordBox() : new TextBox { Text = initial };
         sp.Children.Add(box);
