@@ -247,7 +247,7 @@ public sealed class MainWindow : Window
     static UIElement RuleCardContent(BlockRule r, DateTime now)
     {
         var days = r.FromDate != null
-            ? "בתאריך " + r.FromDate.Value.ToString("dd/MM/yy") + (r.ToDate != null && r.ToDate.Value.Date != r.FromDate.Value.Date ? " עד " + r.ToDate.Value.ToString("dd/MM/yy") : "")
+            ? "בתאריך " + HebDate.Both(r.FromDate.Value, "dd/MM/yy") + (r.ToDate != null && r.ToDate.Value.Date != r.FromDate.Value.Date ? " עד " + HebDate.Both(r.ToDate.Value, "dd/MM/yy") : "")
             : "ימים " + string.Join(" ", r.Days.OrderBy(d => (int)d).Select(d => DayShort[(int)d]));
         var time = r.StartMinute == r.EndMinute ? "כל היום" : $"{r.StartMinute / 60:00}:{r.StartMinute % 60:00} - {r.EndMinute / 60:00}:{r.EndMinute % 60:00}";
         var strict = r.Strictness switch { Strictness.Soft => "קלה", Strictness.Code => "בינונית", _ => "קשה" };
@@ -278,7 +278,7 @@ public sealed class MainWindow : Window
             chip.Child = new TextBlock
             {
                 FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = active ? Theme.BadFg : Theme.Muted,
-                Text = active ? "פעילה עכשיו" : skipped ? "מדולגת עד " + r.SkipUntil!.Value.ToString("dd/MM HH:mm") : "כבויה"
+                Text = active ? "פעילה עכשיו" : skipped ? "מדולגת עד " + HebDate.Both(r.SkipUntil!.Value, "dd/MM HH:mm", withYear: false) : "כבויה"
             };
             DockPanel.SetDock(chip, Dock.Left);
             title.Children.Add(chip);
@@ -343,7 +343,7 @@ public sealed class MainWindow : Window
         var r = Selected(); if (r == null) return;
         if (r.SkipUntil != null && r.SkipUntil > DateTime.Now)
         {
-            if (Dialogs.Confirm(this, "החסימה מדולגת עד " + r.SkipUntil.Value.ToString("dd/MM HH:mm") + ".\nלבטל את הדילוג ולהחזיר אותה לפעול?"))
+            if (Dialogs.Confirm(this, "החסימה מדולגת עד " + HebDate.Both(r.SkipUntil.Value, "dd/MM HH:mm", withYear: false) + ".\nלבטל את הדילוג ולהחזיר אותה לפעול?"))
             { r.SkipUntil = null; Save(); Refresh(); }
             return;
         }
@@ -352,7 +352,7 @@ public sealed class MainWindow : Window
         var end = Schedule.NextOccurrenceEnd(r, DateTime.Now);
         if (end == null) { Dialogs.Info(this, "אין הפעלה של החסימה בשבוע הקרוב."); return; }
         r.SkipUntil = end; Save(); Refresh();
-        Dialogs.Info(this, "החסימה לא תפעל עד " + end.Value.ToString("dd/MM HH:mm") + ". אחר כך היא חוזרת לפעול לבד, לפי ההגדרות.");
+        Dialogs.Info(this, "החסימה לא תפעל עד " + HebDate.Both(end.Value, "dd/MM HH:mm", withYear: false) + ". אחר כך היא חוזרת לפעול לבד, לפי ההגדרות.");
     }
 
     void ToggleRule()

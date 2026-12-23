@@ -82,8 +82,10 @@ public sealed class RuleEditor : UserControl
         var dates = new StackPanel { Orientation = Orientation.Horizontal };
         dates.Children.Add(new TextBlock { Text = "מתאריך ", VerticalAlignment = VerticalAlignment.Center });
         dates.Children.Add(_from);
+        dates.Children.Add(HebLabel(_from));
         dates.Children.Add(new TextBlock { Text = "  עד תאריך ", VerticalAlignment = VerticalAlignment.Center });
         dates.Children.Add(_to);
+        dates.Children.Add(HebLabel(_to));
         dates.Children.Add(new TextBlock { Text = "  (בלי \"עד\": יום אחד)", VerticalAlignment = VerticalAlignment.Center, Foreground = System.Windows.Media.Brushes.Gray });
         _datesPanel = dates;
         Add(dates, 4);
@@ -327,5 +329,15 @@ public sealed class RuleEditor : UserControl
             !Dialogs.Confirm(_win, "חסימה קשה לא ניתנת לביטול עד סוף השעות, גם לא על ידך. להמשיך?")) return;
         Result = r;
         Saved?.Invoke(r);
+    }
+
+    /// <summary>התאריך העברי ליד בורר התאריך, מתעדכן כשבוחרים.</summary>
+    static TextBlock HebLabel(DatePicker picker)
+    {
+        var t = new TextBlock { VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeights.SemiBold, Margin = new Thickness(6, 0, 0, 0) };
+        void Sync() => t.Text = picker.SelectedDate is DateTime d ? HebDate.Format(d) : "";
+        picker.SelectedDateChanged += (_, _) => Sync();
+        Sync();
+        return t;
     }
 }
